@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoring Lingkungan IoT</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f6f54">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#eef3f0; --card:#fff; --ink:#18302a; --muted:#71857d; --line:#e4ece8;
+  --suhu:#e8604c; --lembap:#3b8fe6; --cahaya:#e9a63a; --brand:#1f6f54;
+  --ok:#e3f4ea; --okc:#1d7a4c; --warn:#fdf0dc; --warnc:#b9741a;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f1a16; --card:#17251f; --ink:#e8f1ed; --muted:#8fa69c; --line:#243630;
+    --ok:#173a29; --okc:#6fd9a0; --warn:#3a2c14; --warnc:#f0b865;}
+}
+*{box-sizing:border-box;margin:0}
+body{font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);
+  padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));min-height:100vh}
+.wrap{max-width:1100px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:1.35rem;font-weight:800}
+header p{color:var(--muted);font-size:.85rem;margin-top:2px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand img{width:52px;height:52px;object-fit:contain}
+.conn{display:flex;align-items:center;gap:8px;font-size:.85rem;font-weight:600;background:var(--card);
+  padding:8px 14px;border-radius:999px}
+.dot{width:9px;height:9px;border-radius:50%;background:#b0bcb6}
+.dot.on{background:#2fb872;box-shadow:0 0 0 4px rgba(47,184,114,.2)}
+.dot.off{background:#e8604c}
+.grid{display:grid;gap:16px}
+.top{grid-template-columns:repeat(3,1fr)}
+.main{grid-template-columns:2fr 1fr;margin-top:16px}
+.card{background:var(--card);border-radius:20px;padding:22px}
+.kpi{border-top:4px solid var(--c)}
+.kpi .head{display:flex;justify-content:space-between;align-items:center}
+.kpi .lbl{font-weight:600;color:var(--muted);font-size:.9rem}
+.kpi .ico{font-size:1.6rem}
+.kpi .val{font-size:2.8rem;font-weight:800;margin:14px 0 10px;line-height:1}
+.kpi .val small{font-size:1rem;color:var(--muted);font-weight:600;margin-left:6px}
+.kpi .ft{border-top:1px solid var(--line);padding-top:10px;font-size:.8rem;color:var(--muted);
+  display:flex;justify-content:space-between}
+.kpi .bar{height:6px;border-radius:6px;background:var(--line);margin-top:4px;overflow:hidden}
+.kpi .bar i{display:block;height:100%;width:0;background:var(--c);transition:width .6s}
+h2{font-size:1.05rem;font-weight:800;margin-bottom:14px}
+.chartbox{position:relative;height:300px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row b{display:block;font-size:.95rem}
+.row span{font-size:.78rem;color:var(--muted)}
+.badge{font-size:.78rem;font-weight:800;padding:6px 14px;border-radius:999px;background:var(--ok);color:var(--okc)}
+.badge.warn{background:var(--warn);color:var(--warnc)}
+.note{margin-top:16px;padding:14px;border-radius:14px;background:var(--ok);color:var(--okc);font-size:.88rem;font-weight:600}
+.note.warn{background:var(--warn);color:var(--warnc)}
+.set{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.set input,.set select{font:inherit;padding:10px 14px;border-radius:12px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink);flex:1;min-width:180px}
+.set button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:10px 20px;background:var(--brand);color:#fff;cursor:pointer}
+.set button:focus-visible,.set input:focus-visible{outline:3px solid var(--lembap);outline-offset:2px}
+.upd{font-size:.78rem;color:var(--muted);margin-top:10px}
+@media(max-width:820px){.top,.main{grid-template-columns:1fr}.chartbox{height:240px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <img src="logo-kampus.png" alt="Logo kampus">
+      <div>
+        <h1>🌿 Monitoring lingkungan</h1>
+        <p>Suhu, kelembapan, dan cahaya secara langsung dari Blynk</p>
+      </div>
+    </div>
+    <div class="conn"><span class="dot" id="dot"></span><span id="connTxt">Belum terhubung</span></div>
+  </header>
+
+  <section class="grid top">
+    <article class="card kpi" style="--c:var(--suhu)">
+      <div class="head"><div class="lbl">Suhu udara</div><div class="ico">🌡️</div></div>
+      <div class="val"><span id="vSuhu">--</span><small>°C</small></div>
+      <div class="bar"><i id="bSuhu"></i></div>
+      <div class="ft" style="margin-top:12px"><span>Sensor DHT11</span><span>Temperatur</span></div>
+    </article>
+    <article class="card kpi" style="--c:var(--lembap)">
+      <div class="head"><div class="lbl">Kelembapan udara</div><div class="ico">💧</div></div>
+      <div class="val"><span id="vLembap">--</span><small>%</small></div>
+      <div class="bar"><i id="bLembap"></i></div>
+      <div class="ft" style="margin-top:12px"><span>Sensor DHT11</span><span>Humidity</span></div>
+    </article>
+    <article class="card kpi" style="--c:var(--cahaya)">
+      <div class="head"><div class="lbl">Intensitas cahaya</div><div class="ico">☀️</div></div>
+      <div class="val"><span id="vCahaya">--</span><small>%</small></div>
+      <div class="bar"><i id="bCahaya"></i></div>
+      <div class="ft" style="margin-top:12px"><span>Sensor LDR</span><span>Persen</span></div>
+    </article>
+  </section>
+
+  <section class="grid main">
+    <article class="card">
+      <h2>📈 Grafik monitoring</h2>
+      <div class="chartbox"><canvas id="chart"></canvas></div>
+    </article>
+    <article class="card">
+      <h2>🌱 Status lingkungan</h2>
+      <div class="row"><div><b>Suhu udara</b><span>Rentang normal 25–32 °C</span></div><div class="badge" id="sSuhu">-</div></div>
+      <div class="row"><div><b>Kelembapan</b><span>Rentang normal 60–80 %</span></div><div class="badge" id="sLembap">-</div></div>
+      <div class="row" style="border:0"><div><b>Intensitas cahaya</b><span>Batas terang 30 %</span></div><div class="badge" id="sCahaya">-</div></div>
+      <div class="note" id="note">Menunggu data dari sensor.</div>
+    </article>
+  </section>
+
+  <section class="card set" style="margin-top:16px">
+    <input id="token" type="password" placeholder="Auth Token Blynk" autocomplete="off" aria-label="Auth Token Blynk">
+    <select id="region" aria-label="Region server Blynk">
+      <option value="blynk.cloud">blynk.cloud</option>
+      <option value="sgp1.blynk.cloud">sgp1.blynk.cloud</option>
+      <option value="blr1.blynk.cloud">blr1.blynk.cloud</option>
+      <option value="fra1.blynk.cloud">fra1.blynk.cloud</option>
+      <option value="lon1.blynk.cloud">lon1.blynk.cloud</option>
+      <option value="ny3.blynk.cloud">ny3.blynk.cloud</option>
+    </select>
+    <button id="simpan">Simpan dan hubungkan</button>
+  </section>
+  <p class="upd" id="upd"></p>
+</div>
+
+<script>
+// Sesuaikan virtual pin dengan Datastream di Blynk
+const PIN = { suhu: "v0", lembap: "v1", cahaya: "v2" };
+const MAX_TITIK = 20;
+const $ = id => document.getElementById(id);
+const simpanLS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const bacaLS = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+
+$("token").value = bacaLS("token");
+$("region").value = bacaLS("region") || "blynk.cloud";
+
+const chart = new Chart($("chart"), {
+  type: "line",
+  data: { labels: [], datasets: [
+    { label: "Suhu (°C)", data: [], borderColor: "#e8604c", backgroundColor: "#e8604c", yAxisID: "y", tension: .35, pointRadius: 3 },
+    { label: "Kelembapan (%)", data: [], borderColor: "#3b8fe6", backgroundColor: "#3b8fe6", yAxisID: "y1", tension: .35, pointRadius: 3 },
+    { label: "Cahaya (%)", data: [], borderColor: "#e9a63a", backgroundColor: "#e9a63a", yAxisID: "y1", tension: .35, pointRadius: 3 }
+  ]},
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    interaction: { mode: "index", intersect: false },
+    plugins: { legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8 } } },
+    scales: {
+      y:  { position: "left",  title: { display: true, text: "Suhu (°C)" }, grace: "20%" },
+      y1: { position: "right", title: { display: true, text: "Kelembapan dan cahaya (%)" }, min: 0, max: 100, grid: { drawOnChartArea: false } },
+      x:  { ticks: { maxTicksLimit: 6 } }
+    }
+  }
+});
+
+function status(el, nilai, min, max, rendahTeks) {
+  const ok = nilai >= min && nilai <= max;
+  el.textContent = ok ? "Normal" : (nilai < min ? rendahTeks : "Tinggi");
+  el.className = "badge" + (ok ? "" : " warn");
+  return ok;
+}
+
+function tampil(d) {
+  const s = parseFloat(d[PIN.suhu]), h = parseFloat(d[PIN.lembap]), c = parseFloat(d[PIN.cahaya]);
+  if ([s, h, c].some(isNaN)) return;
+  $("vSuhu").textContent = s.toFixed(1);
+  $("vLembap").textContent = h.toFixed(1);
+  $("vCahaya").textContent = c.toFixed(0);
+  $("bSuhu").style.width = Math.min(100, s / 50 * 100) + "%";
+  $("bLembap").style.width = Math.min(100, h) + "%";
+  $("bCahaya").style.width = Math.min(100, c) + "%";
+
+  const a = status($("sSuhu"), s, 25, 32, "Rendah");
+  const b = status($("sLembap"), h, 60, 80, "Rendah");
+  const k = status($("sCahaya"), c, 30, 100, "Redup");
+  const n = $("note");
+  const baik = a && b && k;
+  n.textContent = baik ? "Semua parameter dalam kondisi baik." : "Ada parameter di luar rentang normal. Periksa kembali.";
+  n.className = "note" + (baik ? "" : " warn");
+
+  const w = new Date().toLocaleTimeString("id-ID");
+  chart.data.labels.push(w);
+  [s, h, c].forEach((v, i) => chart.data.datasets[i].data.push(v));
+  if (chart.data.labels.length > MAX_TITIK) {
+    chart.data.labels.shift();
+    chart.data.datasets.forEach(ds => ds.data.shift());
+  }
+  chart.update();
+  $("upd").textContent = "Terakhir diperbarui " + w;
+}
+
+function setKonek(on, teks) {
+  $("dot").className = "dot " + (on ? "on" : "off");
+  $("connTxt").textContent = teks;
+}
+
+async function ambilData() {
+  const token = bacaLS("token");
+  if (!token) return setKonek(false, "Masukkan token");
+  const url = `https://${bacaLS("region") || "blynk.cloud"}/external/api/get?token=${encodeURIComponent(token)}&${PIN.suhu}&${PIN.lembap}&${PIN.cahaya}`;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.status);
+    tampil(await r.json());
+    setKonek(true, "Terhubung");
+  } catch (e) {
+    setKonek(false, "Gagal membaca data");
+  }
+}
+
+$("simpan").addEventListener("click", () => {
+  simpanLS("token", $("token").value.trim());
+  simpanLS("region", $("region").value);
+  ambilData();
+});
+
+ambilData();
+setInterval(ambilData, 5000);
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
