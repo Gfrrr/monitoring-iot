@@ -63,6 +63,7 @@ h2{font-size:1.05rem;font-weight:800;margin-bottom:14px}
 .set button:focus-visible,.set input:focus-visible{outline:3px solid var(--lembap);outline-offset:2px}
 .upd{font-size:.78rem;color:var(--muted);margin-top:10px}
 @media(max-width:820px){.top,.main{grid-template-columns:1fr}.chartbox{height:240px}}
+table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:10px}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -106,25 +107,16 @@ h2{font-size:1.05rem;font-weight:800;margin-bottom:14px}
     </article>
     <article class="card">
       <h2>🌱 Status lingkungan</h2>
-      <div class="row"><div><b>Suhu udara</b><span>Rentang normal 25–32 °C</span></div><div class="badge" id="sSuhu">-</div></div>
+      <div class="row"><div><b>Suhu udara</b><span>Rentang normal 18–30 °C</span></div><div class="badge" id="sSuhu">-</div></div>
       <div class="row"><div><b>Kelembapan</b><span>Rentang normal 60–80 %</span></div><div class="badge" id="sLembap">-</div></div>
-      <div class="row" style="border:0"><div><b>Intensitas cahaya</b><span>Batas terang 30 %</span></div><div class="badge" id="sCahaya">-</div></div>
+      <div class="row" style="border:0"><div><b>Intensitas cahaya</b><span>Gelap &lt;20 %, redup 20–60 %, terang &gt;60 %</span></div><div class="badge" id="sCahaya">-</div></div>
       <div class="note" id="note">Menunggu data dari sensor.</div>
     </article>
   </section>
 
-  <section class="card set" style="margin-top:16px">
-    <input id="token" type="password" placeholder="Auth Token Blynk" autocomplete="off" aria-label="Auth Token Blynk">
-    <select id="region" aria-label="Region server Blynk">
-      <option value="blynk.cloud">blynk.cloud</option>
-      <option value="sgp1.blynk.cloud">sgp1.blynk.cloud</option>
-      <option value="blr1.blynk.cloud">blr1.blynk.cloud</option>
-      <option value="fra1.blynk.cloud">fra1.blynk.cloud</option>
-      <option value="lon1.blynk.cloud">lon1.blynk.cloud</option>
-      <option value="ny3.blynk.cloud">ny3.blynk.cloud</option>
-    </select>
-    <button id="simpan">Simpan dan hubungkan</button>
-  </section>
+  <section class="card" style="margin-top:16px;overflow-x:auto"><h2>🎯 KPI (dari data hari ini selama web dibuka)</h2><table><tr><th>No</th><th>KPI</th><th>Hasil</th></tr><tr><td>1</td><td>Suhu rata-rata</td><td><b id="k1">-</b></td></tr><tr><td>2</td><td>Kelembapan rata-rata</td><td><b id="k2">-</b></td></tr><tr><td>3</td><td>Durasi kelembapan tinggi (&gt;80 %)</td><td><b id="k3">-</b></td></tr><tr><td>4–7</td><td>Lux dan galat sensor</td><td>Belum tersedia (perlu alat kalibrasi)</td></tr><tr><td>8–9</td><td>Data valid dan kelengkapan</td><td>Belum dapat dihitung dari web</td></tr><tr><td>10</td><td>Waktu respons API Blynk</td><td><b id="k10">-</b></td></tr><tr><td>11</td><td>Keberhasilan polling</td><td><b id="k11">-</b></td></tr><tr><td>12</td><td>Waktu loading PWA</td><td><b id="k12">-</b></td></tr><tr><td>13</td><td>Kesesuaian data</td><td>Diperiksa manual dengan Blynk</td></tr></table></section>
+  <section class="card" style="margin-top:16px;overflow-x:auto"><h2>🧠 DIKW</h2><table><tr><th>Tingkat</th><th>Kondisi saat ini</th></tr><tr><td>Data</td><td><span id="d0">Menunggu data</span></td></tr><tr><td>Information</td><td><span id="d1">Menunggu data</span></td></tr><tr><td>Knowledge</td><td><span id="d2">Menunggu data</span></td></tr><tr><td>Wisdom</td><td><span id="d3">Menunggu data</span></td></tr></table></section>
+  <section class="card" style="margin-top:16px;overflow-x:auto"><h2>👥 Pegawai / petugas</h2><table><tr><th>Nama</th><th>NIM</th><th>Tugas</th></tr><tr><td>Aghnia Ilmatul Alin</td><td>4442240042</td><td>Memantau suhu dan kelembapan</td></tr><tr><td>Abdoel Ghofar</td><td>4442240130</td><td>Memeriksa alat dan sensor</td></tr><tr><td>Iin Setia Ningsih</td><td>4442240156</td><td>Mencatat KPI harian</td></tr><tr><td>Muhamad Akbar Mauliddin</td><td>4442240234</td><td>Menindaklanjuti peringatan</td></tr></table></section>
   <p class="upd" id="upd"></p>
 </div>
 
@@ -136,8 +128,13 @@ const $ = id => document.getElementById(id);
 const simpanLS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const bacaLS = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
 
-$("token").value = bacaLS("token");
-$("region").value = bacaLS("region") || "blynk.cloud";
+// ISI SEKALI: Auth Token Blynk (harus sama dengan yang ada di kode ESP32)
+const TOKEN = "htkNwvhrg9lc3OzdTHdGgsWy50uJv2QB";
+const SERVER = "blynk.cloud";
+const hari = new Date().toLocaleDateString("id-ID");
+let K = { hari, n:0, s:0, h:0, lembapTinggi:0, req:0, ok:0, ms:0 };
+try { const x = JSON.parse(bacaLS("kpi")); if (x.hari === hari) K = x; } catch (e) {}
+let muat = 0;
 
 const chart = new Chart($("chart"), {
   type: "line",
@@ -175,9 +172,12 @@ function tampil(d) {
   $("bLembap").style.width = Math.min(100, h) + "%";
   $("bCahaya").style.width = Math.min(100, c) + "%";
 
-  const a = status($("sSuhu"), s, 25, 32, "Rendah");
+  const a = status($("sSuhu"), s, 18, 30, "Rendah");
   const b = status($("sLembap"), h, 60, 80, "Rendah");
-  const k = status($("sCahaya"), c, 30, 100, "Redup");
+  const terang = c < 20 ? "Gelap" : c <= 60 ? "Redup" : "Terang";
+  $("sCahaya").textContent = terang;
+  $("sCahaya").className = "badge" + (c < 20 ? " warn" : "");
+  const k = c >= 20;
   const n = $("note");
   const baik = a && b && k;
   n.textContent = baik ? "Semua parameter dalam kondisi baik." : "Ada parameter di luar rentang normal. Periksa kembali.";
@@ -199,25 +199,59 @@ function setKonek(on, teks) {
   $("connTxt").textContent = teks;
 }
 
+function tampilKPI() {
+  if (K.n) {
+    $("k1").textContent = (K.s / K.n).toFixed(2) + " °C";
+    $("k2").textContent = (K.h / K.n).toFixed(1) + " %";
+    $("k3").textContent = (K.lembapTinggi * 5 / 3600).toFixed(2) + " jam";
+  }
+  if (K.ok) $("k10").textContent = Math.round(K.ms / K.ok) + " ms";
+  if (K.req) $("k11").textContent = (K.ok / K.req * 100).toFixed(1) + " %";
+  if (muat) $("k12").textContent = muat.toFixed(2) + " detik";
+}
+
+function tampilDIKW(s, h, c) {
+  const tingkat = (v, a, b) => v < a ? "rendah" : v > b ? "tinggi" : "normal";
+  $("d0").textContent = `Suhu ${s} °C, kelembapan ${h} %, cahaya ${c} %`;
+  $("d1").textContent = `Suhu ${tingkat(s,18,30)}, kelembapan ${tingkat(h,60,80)}, cahaya ${$("sCahaya").textContent.toLowerCase()}`;
+  $("d2").textContent = `Rata-rata hari ini ${(K.s/K.n).toFixed(1)} °C dan ${(K.h/K.n).toFixed(1)} %`;
+  const saran = [];
+  if (s > 30) saran.push("perbaiki ventilasi atau tambah naungan");
+  if (s < 18) saran.push("amati tanaman karena suhu rendah");
+  if (h > 80) saran.push("perbaiki sirkulasi udara");
+  if (h < 60) saran.push("pertimbangkan menambah kelembapan");
+  if (c < 20) saran.push("periksa kecukupan cahaya");
+  $("d3").textContent = saran.join("; ") || "Pertahankan kondisi dan lanjutkan pemantauan";
+}
+
+let sibuk = false;
 async function ambilData() {
-  const token = bacaLS("token");
-  if (!token) return setKonek(false, "Masukkan token");
-  const url = `https://${bacaLS("region") || "blynk.cloud"}/external/api/get?token=${encodeURIComponent(token)}&${PIN.suhu}&${PIN.lembap}&${PIN.cahaya}`;
+  if (TOKEN.startsWith("TEMPEL")) return setKonek(false, "Token belum diisi di kode");
+  if (sibuk) return;
+  sibuk = true;
+  const api = `https://${SERVER}/external/api/`;
   try {
-    const r = await fetch(url);
+    const on = await fetch(api + "isHardwareConnected?token=" + TOKEN);
+    if (!on.ok) throw new Error(on.status);
+    if ((await on.text()).trim() !== "true") return setKonek(false, "Alat offline");
+    K.req++;
+    const t0 = performance.now();
+    const r = await fetch(`${api}get?token=${TOKEN}&v0&v1&v2`);
     if (!r.ok) throw new Error(r.status);
-    tampil(await r.json());
+    const d = await r.json();
+    const s = +d.v0, h = +d.v1, c = +d.v2;
+    if (![s, h, c].every(Number.isFinite)) return;
+    K.ok++; K.ms += performance.now() - t0;
+    K.n++; K.s += s; K.h += h; if (h > 80) K.lembapTinggi++;
+    tampil(d); tampilDIKW(s, h, c);
+    if (!muat) muat = performance.now() / 1000;
     setKonek(true, "Terhubung");
   } catch (e) {
     setKonek(false, "Gagal membaca data");
+  } finally {
+    sibuk = false; simpanLS("kpi", JSON.stringify(K)); tampilKPI();
   }
 }
-
-$("simpan").addEventListener("click", () => {
-  simpanLS("token", $("token").value.trim());
-  simpanLS("region", $("region").value);
-  ambilData();
-});
 
 ambilData();
 setInterval(ambilData, 5000);
