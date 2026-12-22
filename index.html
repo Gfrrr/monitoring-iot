@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monitoring Lingkungan IoT</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#1f6f54">
+<meta name="theme-color" content="#0f8a5f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -15,10 +15,7 @@
   --suhu:#e8604c; --lembap:#3b8fe6; --cahaya:#e9a63a; --brand:#1f6f54;
   --ok:#e3f4ea; --okc:#1d7a4c; --warn:#fdf0dc; --warnc:#b9741a;
 }
-@media (prefers-color-scheme:dark){
-  :root{--bg:#0f1a16; --card:#17251f; --ink:#e8f1ed; --muted:#8fa69c; --line:#243630;
-    --ok:#173a29; --okc:#6fd9a0; --warn:#3a2c14; --warnc:#f0b865;}
-}
+
 *{box-sizing:border-box;margin:0}
 body{font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);
   padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));min-height:100vh}
@@ -64,6 +61,21 @@ h2{font-size:1.05rem;font-weight:800;margin-bottom:14px}
 .upd{font-size:.78rem;color:var(--muted);margin-top:10px}
 @media(max-width:820px){.top,.main{grid-template-columns:1fr}.chartbox{height:240px}}
 table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:10px}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+nav{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px}nav a{background:var(--card);color:var(--ink);padding:8px 14px;border-radius:99px;text-decoration:none;white-space:nowrap}
+.sec{margin-top:16px;overflow-x:auto}.sec p,.sec label,.sec ul{display:block;margin-top:10px}.alert{background:var(--warn);color:var(--warnc);padding:12px;border-radius:12px;margin-bottom:14px}
+#scene{height:280px;position:relative;overflow:hidden;border-radius:14px;perspective:700px;background:#8cc8f0;transition:.5s}
+#field{position:absolute;left:10%;bottom:10px;width:80%;height:200px;background:#8a5a32;transform-style:preserve-3d;transform:rotateX(60deg) rotateZ(var(--r,0deg));display:grid;grid-template-columns:repeat(6,1fr);place-items:center}
+#field i{font-style:normal;font-size:26px;transform:rotateX(-60deg);animation:goyang 2s infinite alternate}@keyframes goyang{to{translate:4px 0}}
+#sun{position:absolute;top:12px;right:18px;font-size:48px}#rain{position:absolute;inset:0;pointer-events:none}#rain b{position:absolute;top:-20px;animation:jatuh 1.6s linear infinite}@keyframes jatuh{to{translate:0 300px}}
+.tri{margin:4px auto;padding:10px;text-align:center;background:var(--brand);color:#fff;border-radius:6px}
+:root{color-scheme:light;--bg:#f3fbff;--card:#fff;--ink:#17324d;--muted:#52708a;--line:#dceaf3;--brand:#0f8a5f}
+body{background:linear-gradient(160deg,#e3f6ff,#fffbe8 50%,#eafbe9) fixed}
+.card{box-shadow:0 6px 18px #2b6ca31f;transition:transform .2s}.kpi:hover{transform:translateY(-5px)}
+.grid.top .card:nth-child(1){background:#fff0ec}.grid.top .card:nth-child(2){background:#eaf4ff}.grid.top .card:nth-child(3){background:#fff6df}
+nav a{border:2px solid var(--brand);font-weight:600}nav a:hover{background:var(--brand);color:#fff}
+th{background:#e6f6ee}.tri:nth-of-type(1){background:#7b4bc4}.tri:nth-of-type(2){background:#1f6fc9}.tri:nth-of-type(3){background:#0f8a5f}.tri:nth-of-type(4){background:#b85c00}
+#warn{padding:16px;border-radius:14px;margin-bottom:14px;background:#ffe3e3;color:#a11212;border:2px solid #e14b4b;font-weight:600;animation:kedip 1s 3}
+@keyframes kedip{50%{opacity:.4}}
 </style>
 </head>
 <body>
@@ -78,6 +90,10 @@ table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:10px}td,th
     </div>
     <div class="conn"><span class="dot" id="dot"></span><span id="connTxt">Belum terhubung</span></div>
   </header>
+<nav><a href="#lahan">Lahan 3D</a><a href="#kriteria">Kriteria</a><a href="#tangani">Penanganan</a><a href="#dikw">DIKW</a><a href="#koneksi">Koneksi</a><a href="#lapor">Live report</a></nav>
+<div id="warn" role="alert" hidden></div>
+<div class="alert" id="putus" hidden></div>
+
 
   <section class="grid top">
     <article class="card kpi" style="--c:var(--suhu)">
@@ -117,6 +133,12 @@ table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:10px}td,th
   <section class="card" style="margin-top:16px;overflow-x:auto"><h2>🎯 KPI (dari data hari ini selama web dibuka)</h2><table><tr><th>No</th><th>KPI</th><th>Hasil</th></tr><tr><td>1</td><td>Suhu rata-rata</td><td><b id="k1">-</b></td></tr><tr><td>2</td><td>Kelembapan rata-rata</td><td><b id="k2">-</b></td></tr><tr><td>3</td><td>Durasi kelembapan tinggi (&gt;80 %)</td><td><b id="k3">-</b></td></tr><tr><td>4–7</td><td>Lux dan galat sensor</td><td>Belum tersedia (perlu alat kalibrasi)</td></tr><tr><td>8–9</td><td>Data valid dan kelengkapan</td><td>Belum dapat dihitung dari web</td></tr><tr><td>10</td><td>Waktu respons API Blynk</td><td><b id="k10">-</b></td></tr><tr><td>11</td><td>Keberhasilan polling</td><td><b id="k11">-</b></td></tr><tr><td>12</td><td>Waktu loading PWA</td><td><b id="k12">-</b></td></tr><tr><td>13</td><td>Kesesuaian data</td><td>Diperiksa manual dengan Blynk</td></tr></table></section>
   <section class="card" style="margin-top:16px;overflow-x:auto"><h2>🧠 DIKW</h2><table><tr><th>Tingkat</th><th>Kondisi saat ini</th></tr><tr><td>Data</td><td><span id="d0">Menunggu data</span></td></tr><tr><td>Information</td><td><span id="d1">Menunggu data</span></td></tr><tr><td>Knowledge</td><td><span id="d2">Menunggu data</span></td></tr><tr><td>Wisdom</td><td><span id="d3">Menunggu data</span></td></tr></table></section>
   <section class="card" style="margin-top:16px;overflow-x:auto"><h2>👥 Pegawai / petugas</h2><table><tr><th>Nama</th><th>NIM</th><th>Tugas</th></tr><tr><td>Aghnia Ilmatul Alin</td><td>4442240042</td><td>Memantau suhu dan kelembapan</td></tr><tr><td>Abdoel Ghofar</td><td>4442240130</td><td>Memeriksa alat dan sensor</td></tr><tr><td>Iin Setia Ningsih</td><td>4442240156</td><td>Mencatat KPI harian</td></tr><tr><td>Muhamad Akbar Mauliddin</td><td>4442240234</td><td>Menindaklanjuti peringatan</td></tr></table></section>
+<section class="card sec" id="lahan"><h2>🌾 Simulasi lahan 3D</h2><div id="scene"><div id="field"></div><div id="sun">☀️</div><div id="rain"></div></div><p id="ket">Menunggu data</p><label>Putar <input type="range" id="putar" min="-45" max="45" value="0"></label><label><input type="checkbox" id="sim"> Mode SIMULASI (bukan data sensor)</label><div id="geser" hidden><label>Suhu <input type="range" id="m0" max="50" value="28"></label><label>Kelembapan <input type="range" id="m1" max="100" value="70"></label><label>Cahaya <input type="range" id="m2" max="100" value="45"></label></div></section>
+<section class="card sec" id="kriteria"><h2>📋 Kriteria umum lahan (nilai awal)</h2><table><tr><th>Parameter</th><th>Rendah</th><th>Normal</th><th>Tinggi</th></tr><tr><td>Suhu</td><td>&lt;18 °C</td><td>18–30 °C</td><td>&gt;30 °C</td></tr><tr><td>Kelembapan udara</td><td>&lt;60 %</td><td>60–80 %</td><td>&gt;80 %</td></tr><tr><td>Cahaya relatif</td><td>&lt;20 % gelap</td><td>20–60 % redup</td><td>&gt;60 % terang</td></tr></table><p>Sumber: suhu (Komaling et al., 2026), kelembapan (Ariyani dan Roli, 2026), cahaya (nilai awal, belum dikalibrasi). Batas dapat disesuaikan dengan jenis tanaman.</p></section>
+<section class="card sec" id="tangani"><h2>🛠️ Hasil pembacaan dan penanganan</h2><p id="kondisi">-</p><ul id="aksi"><li>Menunggu data</li></ul></section>
+<section class="card sec" id="dikw"><h2>🔺 Segitiga DIKW</h2><div class="tri" style="width:40%">Wisdom: tindakan</div><div class="tri" style="width:60%">Knowledge: pola</div><div class="tri" style="width:80%">Information: status</div><div class="tri" style="width:100%">Data: bacaan sensor</div></section>
+<section class="card sec" id="koneksi"><h2>📡 Koneksi ESP32</h2><p id="info">Memeriksa…</p></section>
+<section class="card sec" id="lapor"><h2>📝 Live report</h2><button id="csv">Unduh CSV</button><table id="log"><tr><th>Waktu</th><th>Suhu</th><th>Lembap</th><th>Cahaya</th><th>Kondisi</th></tr></table></section>
   <p class="upd" id="upd"></p>
 </div>
 
@@ -260,3 +282,54 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
 </html>
+<script>
+const sim=$("sim"), log=[]; let akhir="belum ada", now=null;
+$("field").innerHTML="<i>🌱</i>".repeat(24);
+function lahan(s,h,c){
+  const panas=s>30, dingin=s<18, a=[];
+  $("scene").style.background=c<20?"#26344d":c<=60?"#8fa9bd":"#8cc8f0";
+  $("sun").style.opacity=Math.max(.15,c/100);
+  $("field").style.backgroundColor=h>80?"#4d3524":h<60?"#c69a62":"#8a5a32";
+  $("field").querySelectorAll("i").forEach(e=>e.textContent=panas?"🥀":dingin?"🌿":"🌱");
+  $("rain").innerHTML=Array.from({length:h>60?Math.round((h-60)/2):0},(_,i)=>`<b style="left:${i*37%100}%;animation-delay:${i*.13}s">💧</b>`).join("");
+  if(panas)a.push("🌡️ Suhu tinggi: pasang naungan, perbaiki ventilasi, siram pagi atau sore.");
+  if(dingin)a.push("🌡️ Suhu rendah: gunakan penutup tanaman dan amati pertumbuhan.");
+  if(h>80)a.push("💧 Kelembapan tinggi: perbaiki sirkulasi udara, kurangi penyemprotan, periksa jamur.");
+  if(h<60)a.push("💧 Kelembapan rendah: lakukan pengabutan atau penyiraman sesuai kebutuhan.");
+  if(c<20)a.push("☀️ Cahaya kurang: kurangi naungan atau periksa waktu pengamatan.");
+  const k=a.length?"Perlu perhatian":"Sesuai";
+  $("ket").textContent=(sim.checked?"SIMULASI · ":"")+`${s} °C · ${h} % · cahaya ${c} %`;
+  $("kondisi").textContent=(sim.checked?"SIMULASI · ":"")+"Kondisi lahan: "+k;
+  $("aksi").innerHTML=(a.length?a:["✅ Pertahankan kondisi dan lanjutkan pemantauan."]).map(t=>`<li>${t}</li>`).join("");
+  return k;
+}
+const geser=()=>lahan(+$("m0").value,+$("m1").value,+$("m2").value);
+$("geser").oninput=geser;
+sim.onchange=()=>{$("geser").hidden=!sim.checked; if(sim.checked)geser(); else if(now)lahan(...now)};
+$("putar").oninput=e=>$("field").style.setProperty("--r",e.target.value+"deg");
+const tampilLama=tampil, konekLama=setKonek;
+tampil=d=>{tampilLama(d); now=[+d.v0,+d.v1,+d.v2]; if(!now.every(Number.isFinite))return;
+  akhir=new Date().toLocaleTimeString("id-ID");
+  const k=sim.checked?(now[0]<18||now[0]>30||now[1]<60||now[1]>80||now[2]<20?"Perlu perhatian":"Sesuai"):lahan(...now);
+  log.unshift([akhir,...now,k]); log.length=Math.min(log.length,500);
+  $("log").querySelectorAll("tr:not(:first-child)").forEach(r=>r.remove());
+  $("log").insertAdjacentHTML("beforeend",log.slice(0,10).map(r=>"<tr><td>"+r.join("</td><td>")+"</td></tr>").join(""));
+};
+setKonek=(on,t)=>{konekLama(on,t); $("putus").hidden=on;
+  $("putus").textContent=`📴 ${t}. Data sensor terakhir: ${akhir}. Angka yang tampil bukan data langsung.`;
+  $("info").textContent=`Status: ${t} · Server: ${SERVER} · Data terakhir: ${akhir} · Polling sukses/gagal: ${K.ok}/${K.req-K.ok}`;
+};
+$("csv").onclick=()=>{const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["Waktu,Suhu,Kelembapan,Cahaya,Kondisi\n"+log.map(r=>r.join(",")).join("\n")]));
+  a.download="laporan-monitoring.csv"; a.click()};
+</script>
+<script>
+const lahanLama=lahan; let pesanLama="";
+lahan=(s,h,c)=>{const k=lahanLama(s,h,c), p=[];
+  if(s>30)p.push(`Suhu ${s} °C di atas batas 30 °C`); if(s<18)p.push(`Suhu ${s} °C di bawah batas 18 °C`);
+  if(h>80)p.push(`Kelembapan ${h} % di atas batas 80 %`); if(h<60)p.push(`Kelembapan ${h} % di bawah batas 60 %`);
+  if(c<20)p.push(`Cahaya ${c} % di bawah batas 20 % (gelap)`);
+  const t=p.length?(sim.checked?"SIMULASI · ":"")+"⚠️ PERINGATAN: "+p.join(" · "):"";
+  $("warn").hidden=!t; if(t!==pesanLama){$("warn").textContent=t; pesanLama=t;}
+  return k;};
+</script>
